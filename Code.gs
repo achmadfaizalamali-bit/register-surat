@@ -123,8 +123,16 @@ function handle(q) {
     case 'edit': {
       const all = get('Surat'), x = all.find(r => r.id == q.id);
       if (!x || !(sup || x.pembuat == me.username)) throw Error('Tidak boleh mengubah data ini');
-      x.tgl = q.s.tgl || x.tgl; x.tujuan = q.s.tujuan; x.perihal = q.s.perihal;
-      put('Surat', all); return { ok: 1 };
+      const s = q.s, kode = String(s.kode_surat || x.kode_surat).trim();
+      if (!/^[A-Za-z0-9.\-]{1,30}$/.test(kode)) throw Error('Kode surat wajib diisi (huruf, angka, titik, atau tanda hubung)');
+      if (!String(s.tujuan || '').trim() || !String(s.perihal || '').trim()) throw Error('Data belum lengkap');
+      const tgl = /^\d{4}-\d{2}-\d{2}$/.test(s.tgl) ? s.tgl : x.tgl, yr = tgl.slice(0, 4);
+      const dinas = x.nomor.split('/').slice(2, -1).join('/') || cfg();
+      // ganti tahun => nomor urut dihitung ulang pada tahun baru; selain itu nomor urut tetap
+      const urut = yr == x.tahun ? x.urut : nextNo(all.filter(r => r.id != x.id && r.tahun == yr), tgl);
+      x.tgl = tgl; x.tahun = yr; x.kode_surat = kode; x.urut = urut; x.tujuan = s.tujuan; x.perihal = s.perihal;
+      x.nomor = [kode, urut, dinas, yr].join('/');
+      put('Surat', all); return { nomor: x.nomor };
     }
     case 'del': {
       const all = get('Surat'), x = all.find(r => r.id == q.id);
