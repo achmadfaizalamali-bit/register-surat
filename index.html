@@ -69,7 +69,9 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
 <main>
 <section id="t-surat"><div class="stats" id="st"></div><div class="card"><div class="row"><div><label>Cari</label><input id="q" oninput="renderSurat()" placeholder="nomor / tujuan / perihal"></div>
 <div><label>Bidang</label><select id="fb" onchange="renderSurat()"></select></div><div><label>Tahun</label><select id="fy" onchange="renderSurat()"></select></div>
-<button class="btn" onclick="openSurat()">+ Surat Baru</button></div></div>
+<div><label>Bulan</label><select id="fmn" onchange="renderSurat()"><option value="">Semua</option><option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option><option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option><option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select></div>
+<button class="btn g" onclick="resetF()">Reset</button><button class="btn" onclick="openSurat()">+ Surat Baru</button></div></div>
+<div class="m" id="cnt" style="margin:-6px 4px 10px"></div>
 <div class="card wrap"><table><thead><tr><th>Nomor Surat</th><th>Kode Surat</th><th>Tanggal</th><th>Tujuan</th><th>Perihal</th><th>Bidang</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></section>
 
 <section id="t-unduh" class="hide"><div class="card"><h1>Unduh Data</h1><div class="row">
@@ -324,8 +326,10 @@ function renderAll(){const bs=[...new Set(D.surat.map(x=>x.bidang))],ys=[...new 
  const fb=$('#fb').value,fy=$('#fy').value;$('#fb').innerHTML='<option value="">Semua</option>'+bs.map(b=>`<option>${esc(b)}</option>`).join('');$('#fy').innerHTML='<option value="">Semua</option>'+ys.map(b=>`<option>${b}</option>`).join('');$('#fb').value=fb;$('#fy').value=fy;
  renderSurat();renderStats();renderFb();if(ME.role=='super')renderUsers()}
 const cmp=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);return(x[0]-y[0])||((x[1]||0)-(y[1]||0))};
-function renderSurat(){const q=$('#q').value.toLowerCase(),fb=$('#fb').value,fy=$('#fy').value;
- const L=D.surat.filter(x=>(!fb||x.bidang==fb)&&(!fy||x.tahun==fy)&&(x.nomor+x.tujuan+x.perihal).toLowerCase().includes(q)).sort((a,b)=>b.tgl.localeCompare(a.tgl)||cmp(b.urut,a.urut));
+function resetF(){$('#q').value='';$('#fb').value='';$('#fy').value='';$('#fmn').value='';renderSurat()}
+function renderSurat(){const q=$('#q').value.toLowerCase(),fb=$('#fb').value,fy=$('#fy').value,fmn=$('#fmn').value;
+ const L=D.surat.filter(x=>(!fb||x.bidang==fb)&&(!fy||x.tahun==fy)&&(!fmn||x.tgl.slice(5,7)==fmn)&&(x.nomor+x.tujuan+x.perihal).toLowerCase().includes(q)).sort((a,b)=>b.tgl.localeCompare(a.tgl)||cmp(b.urut,a.urut));
+ $('#cnt').textContent=L.length+' surat ditampilkan'+(fmn?' · bulan '+$('#fmn').selectedOptions[0].text:'')+(fy?' · tahun '+fy:'');
  $('#tb').innerHTML=L.map(x=>{const can=ME.role=='super'||x.pembuat==ME.username;return`<tr><td data-l="Nomor"><span class="nomor">${esc(x.nomor)}</span></td><td data-l="Kode">${esc(x.kode_surat)}</td><td data-l="Tanggal">${fd(x.tgl)}</td><td data-l="Tujuan">${esc(x.tujuan)}</td><td data-l="Perihal">${esc(x.perihal)}</td><td data-l="Bidang"><span class="pill">${esc(x.bidang)}</span></td><td>${can?`<button class="btn g s" onclick="openSurat('${x.id}')">Ubah</button> <button class="btn r s" onclick="delSurat('${x.id}')">Hapus</button>`:''}</td></tr>`}).join('')||'<tr><td class="empty">📭 Belum ada surat</td></tr>'}
 
 const lastKode=()=>{try{return localStorage.getItem('kode:'+ME.username)||''}catch(e){return ''}};
