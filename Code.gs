@@ -149,8 +149,14 @@ function handle(q) {
       const u = q.u2, name = String(u.username || '').trim().toLowerCase();
       if (!name || !u.bidang) throw Error('Username dan bidang wajib diisi');
       const ex = users.find(x => x.username == name);
-      if (ex) { ex.nama = u.nama; ex.bidang = u.bidang; if (u.pass) ex.pass = u.pass; }
-      else { if (!u.pass) throw Error('Sandi wajib untuk akun baru'); users.push({ username: name, nama: u.nama, role: 'bidang', bidang: u.bidang, kode_surat: '', pass: u.pass, pertanyaan: '', jawaban: '' }); }
+      const pt = String(u.pt || '').trim().slice(0, 200), ja = String(u.ja || '');
+      if (ja && !HEX.test(ja)) throw Error('Jawaban pemulihan tidak valid');
+      if (ex) { ex.nama = u.nama; ex.bidang = u.bidang; if (u.pass) ex.pass = u.pass; if (pt && ja) { ex.pertanyaan = pt; ex.jawaban = ja; } }
+      else {
+        if (!u.pass) throw Error('Sandi wajib untuk akun baru');
+        if (pt.length < 5 || !ja) throw Error('Pertanyaan dan jawaban pemulihan wajib diisi untuk akun baru');
+        users.push({ username: name, nama: u.nama, role: 'bidang', bidang: u.bidang, kode_surat: '', pass: u.pass, pertanyaan: pt, jawaban: ja });
+      }
       put('Users', users); return { ok: 1 };
     }
     case 'deluser': {
