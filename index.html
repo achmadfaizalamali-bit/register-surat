@@ -54,7 +54,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
 <form id="lf" onsubmit="login(event)"><label>Username</label><input id="lu" autocomplete="username" required>
 <label>Sandi</label><input id="lp" type="password" autocomplete="current-password" required>
 <p><button class="btn" style="width:100%">Masuk</button></p></form>
-<a href="#" onclick="openForgot();return false" class="m" id="lk">Lupa sandi?</a> &nbsp;·&nbsp; <a href="#" onclick="openServer();return false" class="m">⚙️ Atur server</a>
+<a href="#" onclick="openForgot();return false" class="m" id="lk">Lupa sandi?</a>
 <div id="srv" class="m" style="margin-top:10px"></div>
 <form id="sf" class="hide" onsubmit="doSetup(event)"><p><span class="pill">Pengaturan awal</span></p><div class="m">Buat akun super admin pertama.</div>
 <label>Kode setup (SETUP_KEY)</label><input id="sk" type="password" required autocomplete="off">
@@ -89,6 +89,11 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
 
 <section id="t-set" class="hide"><div class="card"><h1>Pengaturan</h1><label>Kode dinas (bagian ke-3 nomor surat)</label>
 <div class="row"><input id="kd"><button class="btn" onclick="saveKd()">Simpan</button></div></div>
+<div class="card"><h1>Server</h1><p class="m" id="svd"></p>
+<label>URL web app Google Apps Script (berakhiran /exec)</label><input id="sv" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+<div id="sr" class="m" style="margin-top:8px"></div>
+<p class="row"><button class="btn g" onclick="testSv()">Tes koneksi</button><button class="btn" onclick="saveSv()">Simpan &amp; Pindah Server</button><button class="btn g" onclick="resetSv()">Kembali ke bawaan</button></p>
+<p class="m">Perubahan berlaku di browser ini saja. Setelah pindah, Anda keluar otomatis dan harus masuk ulang ke server baru.</p></div>
 <div class="card"><h1>Backup &amp; Restore</h1><p class="row"><button class="btn" onclick="backup()">Unduh Backup (JSON)</button></p>
 <label>Restore dari file backup (menimpa semua data)</label><input id="rf" type="file" accept=".json" onchange="restore(this)"></div>
 <div class="card"><h1>Kode Backend (Code.gs)</h1>
@@ -250,8 +255,14 @@ function handle(q) {
       const u = q.u2, name = String(u.username || '').trim().toLowerCase();
       if (!name || !u.bidang) throw Error('Username dan bidang wajib diisi');
       const ex = users.find(x => x.username == name);
-      if (ex) { ex.nama = u.nama; ex.bidang = u.bidang; if (u.pass) ex.pass = u.pass; }
-      else { if (!u.pass) throw Error('Sandi wajib untuk akun baru'); users.push({ username: name, nama: u.nama, role: 'bidang', bidang: u.bidang, kode_surat: '', pass: u.pass, pertanyaan: '', jawaban: '' }); }
+      const pt = String(u.pt || '').trim().slice(0, 200), ja = String(u.ja || '');
+      if (ja && !HEX.test(ja)) throw Error('Jawaban pemulihan tidak valid');
+      if (ex) { ex.nama = u.nama; ex.bidang = u.bidang; if (u.pass) ex.pass = u.pass; if (pt && ja) { ex.pertanyaan = pt; ex.jawaban = ja; } }
+      else {
+        if (!u.pass) throw Error('Sandi wajib untuk akun baru');
+        if (pt.length < 5 || !ja) throw Error('Pertanyaan dan jawaban pemulihan wajib diisi untuk akun baru');
+        users.push({ username: name, nama: u.nama, role: 'bidang', bidang: u.bidang, kode_surat: '', pass: u.pass, pertanyaan: pt, jawaban: ja });
+      }
       put('Users', users); return { ok: 1 };
     }
     case 'deluser': {
@@ -289,7 +300,7 @@ function handle(q) {
 }
 </script>
 <script>
-const API_DEFAULT='GANTI_DENGAN_URL_WEB_APP_ANDA'; // URL deployment Google Apps Script (berakhiran /exec)
+const API_DEFAULT='https://script.google.com/macros/s/AKfycbxscYI2AJQhbrBAo1XRAfrlY9GvPSDjkJk_cLsAF46PQFZFE2X_nbrbQQjrUUhz_b4/exec'; // URL deployment Google Apps Script (berakhiran /exec)
 let API=(()=>{try{return localStorage.getItem('api')}catch(e){return null}})()||API_DEFAULT;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -301,7 +312,7 @@ const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOff
 function toast(t,k){const e=$('#toast');e.textContent=(k=='e'?'⚠️ ':'✅ ')+t;e.className=k=='e'?'e':'';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',4000)}
 let N=0;function bar(d){N+=d;$('#bar').style.width=N>0?'70%':'100%';if(N<=0)setTimeout(()=>{if(N<=0)$('#bar').style.width='0'},300)}
 async function call(q,anon){
- if(API.includes('GANTI_DENGAN'))throw Error('URL server belum diatur. Klik "Atur server" di halaman login.');
+ if(API.includes('GANTI_DENGAN'))throw Error('URL server bawaan belum diisi. Isi API_DEFAULT di index.html.');
  bar(1);try{let r;
   try{r=await fetch(API,{method:'POST',body:JSON.stringify({...(anon?{}:CRED),...q})})}
   catch(e){throw Error('Tidak bisa menjangkau server. Periksa internet, pastikan URL berakhiran /exec dan akses deployment = Anyone.')}
@@ -318,7 +329,7 @@ function logout(){sessionStorage.clear();location.reload()}
 function start(){$('#login').classList.add('hide');$('#app').classList.remove('hide');$('#who').textContent=ME.nama+' ('+ME.bidang+')';
  const sup=ME.role=='super',tabs=[['surat','📄 Surat Keluar'],['fb','💬 Masukan'],...(sup?[['unduh','⬇️ Unduh'],['akun','👥 Akun Bidang'],['set','⚙️ Backup & Pengaturan']]:[])];
  $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" onclick="tab('${t[0]}')">${t[1]}</button>`).join('');
- const now=new Date(),y=now.getFullYear();$('#dy').value=y;$('#dm').value=today().slice(0,7);$('#dw').value=isoWeek(now);$('#kd').value=D.kode_dinas;
+ const now=new Date(),y=now.getFullYear();$('#dy').value=y;$('#dm').value=today().slice(0,7);$('#dw').value=isoWeek(now);$('#kd').value=D.kode_dinas;if(sup)renderSv();
  tab('surat');renderAll()}
 function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=t.getUTCFullYear();return y+'-W'+String(Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7)).padStart(2,'0')}
 function tab(n){document.querySelectorAll('main>section').forEach(s=>s.classList.add('hide'));$('#t-'+n).classList.remove('hide');document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==n))}
@@ -357,9 +368,14 @@ function renderUsers(){$('#ub').innerHTML=D.users.map(u=>`<tr><td data-l="Userna
 function openUser(n){const u=D.users.find(x=>x.username==n)||{username:'',nama:'',bidang:'',kode_surat:''};
  modal(`<h1>${n?'Ubah':'Tambah'} Akun Bidang</h1><label>Username</label><input id="u1" value="${esc(u.username)}" ${n?'disabled':''}><label>Nama</label><input id="u2" value="${esc(u.nama)}">
  <label>Nama bidang</label><input id="u3" value="${esc(u.bidang)}"><label>Sandi ${n?'(kosongkan jika tidak diganti)':''}</label><input id="u5" type="text">
+ <label>Pertanyaan pemulihan ${n?'(kosongkan jika tidak diganti)':'(wajib)'}</label><input id="u6" maxlength="200" placeholder="Contoh: Nama hewan peliharaan pertama?" autocomplete="off">
+ <label>Jawaban ${n?'(wajib diisi bila pertanyaan diganti)':'(wajib)'}</label><input id="u7" autocomplete="off">
  <p class="row"><button class="btn g" onclick="closeM()">Batal</button><button class="btn" onclick="saveUser()">Simpan</button></p>`)}
-function saveUser(){run(async()=>{const un=$('#u1').value.trim().toLowerCase(),pw=$('#u5').value;
- await call({action:'saveuser',u2:{username:un,nama:$('#u2').value.trim(),bidang:$('#u3').value.trim(),pass:pw?await hp(un,pw):''}});await load();closeM();renderAll()})}
+function saveUser(){run(async()=>{const un=$('#u1').value.trim().toLowerCase(),pw=$('#u5').value,pt=$('#u6').value.trim(),ja=$('#u7').value;const isNew=!D.users.some(x=>x.username==un);
+ if(isNew&&pw.length<8)throw Error('Sandi minimal 8 karakter');
+ if(isNew&&(pt.length<5||!ja.trim()))throw Error('Pertanyaan (min. 5 karakter) dan jawaban pemulihan wajib diisi');
+ if(!isNew&&(pt||ja.trim())&&(pt.length<5||!ja.trim()))throw Error('Isi pertanyaan (min. 5 karakter) dan jawaban sekaligus');
+ await call({action:'saveuser',u2:{username:un,nama:$('#u2').value.trim(),bidang:$('#u3').value.trim(),pass:pw?await hp(un,pw):'',pt:pt,ja:(pt&&ja.trim())?await ha(un,ja):''}});await load();closeM();renderAll()})}
 function delUser(n){ask('Hapus akun '+n+'? Data suratnya tetap ada.').then(o=>o&&run(async()=>{await call({action:'deluser',name:n});await load();renderAll();toast('Akun dihapus')}))}
 function saveKd(){run(async()=>{await call({action:'setcfg',v:$('#kd').value});await load();toast('Kode dinas disimpan')})}
 
@@ -402,9 +418,17 @@ function sendFb(){run(async()=>{const pesan=$('#fm').value.trim();if(pesan.lengt
 function fbSt(id,status){run(async()=>{await call({action:'fbstatus',id,status});await load();renderAll()})}
 function fbDel(id){ask('Hapus masukan ini?').then(o=>o&&run(async()=>{await call({action:'fbdel',id});await load();renderAll()}))}
 async function checkSetup(){try{const j=await call({action:'status'},1);$('#srv').textContent='';if(j.setup){$('#lf').classList.add('hide');$('#lk').classList.add('hide');$('#sf').classList.remove('hide')}}catch(e){$('#srv').textContent='⚠️ '+e.message}}
-function openServer(){modal(`<h1>Atur Server</h1><p class="m">Tempel URL web app Google Apps Script (berakhiran /exec). Agar semua pengguna otomatis terhubung, isi juga API_DEFAULT di index.html.</p><input id="sv" value="${esc(API.includes('GANTI_DENGAN')?'':API)}" placeholder="https://script.google.com/macros/s/.../exec"><div id="sr" class="m" style="margin-top:10px"></div><p class="row"><button class="btn g" onclick="closeM()">Tutup</button><button class="btn g" onclick="testSv()">Tes koneksi</button><button class="btn" onclick="saveSv()">Simpan</button></p>`)}
-async function testSv(){const u=$('#sv').value.trim();$('#sr').textContent='Menguji...';try{const j=await(await fetch(u)).json();$('#sr').textContent=j.ok?'✅ Terhubung: '+j.ok:'⚠️ Tersambung, tetapi balasan tidak dikenal'}catch(e){$('#sr').textContent='⚠️ Gagal. Pastikan URL berakhiran /exec dan akses deployment = Anyone.'}}
-function saveSv(){const u=$('#sv').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u))return toast('URL tidak valid (harus https://script.google.com/macros/s/.../exec)','e');try{localStorage.setItem('api',u)}catch(e){}API=u;closeM();toast('Server disimpan');checkSetup()}
+const SVRE=/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/;
+function renderSv(){let c=null;try{c=localStorage.getItem('api')}catch(e){}$('#sv').value=API.includes('GANTI_DENGAN')?'':API;$('#svd').textContent=c?'Memakai server kustom (khusus browser ini).':'Memakai server bawaan aplikasi.';$('#sr').textContent=''}
+async function pingSv(u){if(!SVRE.test(u))throw Error('URL tidak valid (harus https://script.google.com/macros/s/.../exec)');let j;try{j=await(await fetch(u)).json()}catch(e){throw Error('Tidak bisa terhubung. Pastikan URL berakhiran /exec dan akses deployment = Anyone.')}if(!j.ok)throw Error('Tersambung, tetapi balasan server tidak dikenal');return j.ok}
+async function testSv(){const u=$('#sv').value.trim();$('#sr').textContent='Menguji...';try{$('#sr').textContent='✅ Terhubung: '+await pingSv(u)}catch(e){$('#sr').textContent='⚠️ '+e.message}}
+function saveSv(){run(async()=>{const u=$('#sv').value.trim();await pingSv(u);if(u==API)throw Error('Server ini sudah aktif');
+ if(!await ask('Pindah ke server baru? Anda akan keluar dan harus masuk ulang. Pastikan server baru sudah berisi akun super admin (setup atau restore backup).'))return;
+ try{if(u==API_DEFAULT)localStorage.removeItem('api');else localStorage.setItem('api',u)}catch(e){throw Error('Browser tidak mengizinkan penyimpanan pengaturan')}
+ logout()})}
+function resetSv(){run(async()=>{if(API==API_DEFAULT)throw Error('Sudah memakai server bawaan');if(API_DEFAULT.includes('GANTI_DENGAN'))throw Error('Server bawaan belum diisi di index.html');
+ if(!await ask('Kembali ke server bawaan? Anda akan keluar dan harus masuk ulang.'))return;
+ try{localStorage.removeItem('api')}catch(e){}logout()})}
 function doSetup(e){e.preventDefault();run(async()=>{const u=$('#su').value.trim().toLowerCase(),p=$('#sp').value;if(p.length<8)throw Error('Sandi minimal 8 karakter');if(p!==$('#sq').value)throw Error('Ulangi sandi tidak sama');
  await call({action:'setup',key:$('#sk').value,name:u,nama:$('#sn').value.trim(),pass:await hp(u,p)},1);$('#sf').classList.add('hide');$('#lf').classList.remove('hide');$('#lk').classList.remove('hide');$('#lu').value=u;$('#sk').value=$('#sp').value=$('#sq').value='';toast('Akun dibuat, silakan masuk')})}
 function copyGs(){const t=$('#gs').textContent.replace(/^\n/,'');
