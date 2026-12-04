@@ -61,6 +61,8 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
 <label>Username</label><input id="su" required autocomplete="off"><label>Nama</label><input id="sn" required>
 <label>Sandi (min. 8 karakter)</label><input id="sp" type="password" required autocomplete="new-password">
 <label>Ulangi sandi</label><input id="sq" type="password" required autocomplete="new-password">
+<label>Pertanyaan pemulihan</label><input id="spt" required maxlength="200" placeholder="Contoh: Nama hewan peliharaan pertama?" autocomplete="off">
+<label>Jawaban</label><input id="sja" required autocomplete="off">
 <p><button class="btn" style="width:100%">Buat Akun Super Admin</button></p></form></div></div>
 
 <div id="app" class="hide">
@@ -188,7 +190,9 @@ function handle(q) {
     if (String(q.key) !== key) { gd.fail(); throw Error('Kode setup salah'); }
     const name = String(q.name || '').trim().toLowerCase();
     if (!/^[a-z0-9._-]{3,30}$/.test(name) || !HEX.test(String(q.pass))) throw Error('Username 3-30 karakter (huruf kecil/angka) dan sandi wajib diisi');
-    put('Users', [{ username: name, nama: String(q.nama || 'Super Admin').slice(0, 60), role: 'super', bidang: 'Super Admin', kode_surat: '', pass: q.pass, pertanyaan: '', jawaban: '' }]);
+    const pt = String(q.pt || '').trim().slice(0, 200);
+    if (pt.length < 5 || !HEX.test(String(q.ja))) throw Error('Pertanyaan dan jawaban pemulihan wajib diisi');
+    put('Users', [{ username: name, nama: String(q.nama || 'Super Admin').slice(0, 60), role: 'super', bidang: 'Super Admin', kode_surat: '', pass: q.pass, pertanyaan: pt, jawaban: q.ja }]);
     gd.ok(); return { ok: 1 };
   }
 
@@ -430,7 +434,8 @@ function resetSv(){run(async()=>{if(API==API_DEFAULT)throw Error('Sudah memakai 
  if(!await ask('Kembali ke server bawaan? Anda akan keluar dan harus masuk ulang.'))return;
  try{localStorage.removeItem('api')}catch(e){}logout()})}
 function doSetup(e){e.preventDefault();run(async()=>{const u=$('#su').value.trim().toLowerCase(),p=$('#sp').value;if(p.length<8)throw Error('Sandi minimal 8 karakter');if(p!==$('#sq').value)throw Error('Ulangi sandi tidak sama');
- await call({action:'setup',key:$('#sk').value,name:u,nama:$('#sn').value.trim(),pass:await hp(u,p)},1);$('#sf').classList.add('hide');$('#lf').classList.remove('hide');$('#lk').classList.remove('hide');$('#lu').value=u;$('#sk').value=$('#sp').value=$('#sq').value='';toast('Akun dibuat, silakan masuk')})}
+ const pt=$('#spt').value.trim(),ja=$('#sja').value.trim();if(pt.length<5)throw Error('Pertanyaan pemulihan minimal 5 karakter');if(!ja)throw Error('Jawaban pemulihan wajib diisi');
+ await call({action:'setup',key:$('#sk').value,name:u,nama:$('#sn').value.trim(),pass:await hp(u,p),pt,ja:await ha(u,ja)},1);$('#sf').classList.add('hide');$('#lf').classList.remove('hide');$('#lk').classList.remove('hide');$('#lu').value=u;$('#sk').value=$('#sp').value=$('#sq').value=$('#spt').value=$('#sja').value='';toast('Akun dibuat, silakan masuk')})}
 function copyGs(){const t=$('#gs').textContent.replace(/^\n/,'');
  const fb=()=>{const x=document.createElement('textarea');x.value=t;x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}x.remove();toast(ok?'Kode.gs tersalin':'Gagal menyalin, coba browser lain')};
  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(()=>toast('Kode.gs tersalin'),fb);else fb()}
