@@ -42,7 +42,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
 .bg{display:none;position:fixed;inset:0;background:#0b122099;backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:14px;z-index:9}.bg.on{display:flex}
 .box{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:440px;max-height:90vh;overflow:auto;box-shadow:0 20px 50px #0006;animation:pop .18s}
 @keyframes pop{from{transform:scale(.95);opacity:0}}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#166534;color:#fff;padding:11px 18px;border-radius:12px;display:none;z-index:99;max-width:90vw;box-shadow:0 8px 24px #0004}#toast.e{background:#b91c1c}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#16a34a;color:#fff;padding:11px 18px;border-radius:12px;display:none;z-index:99;max-width:90vw;box-shadow:0 8px 24px #0004}#toast.e{background:#b91c1c}
 #bar{position:fixed;top:0;left:0;height:3px;width:0;background:#38bdf8;z-index:100;transition:width .3s}
 .hide{display:none!important}
 @media(max-width:700px){thead{display:none}table,tbody,tr,td{display:block}tr{border:1px solid var(--bd);border-radius:12px;margin-bottom:10px;padding:6px}td{border:0;padding:4px 8px}td::before{content:attr(data-l)": ";color:var(--mu);font-size:12px}td.empty::before{content:none}}
@@ -346,7 +346,7 @@ function pv(){const el=$('#pv');if(!el)return;const k=($('#s0').value||'').trim(
  el.textContent=[k,u,dn,yr].join('/')}
 function saveSurat(id){run(async()=>{const s={tgl:$('#s1').value,tujuan:$('#s2').value.trim(),perihal:$('#s3').value.trim(),kode_surat:($('#s0')?.value||'').trim()};
  if(!s.kode_surat)throw Error('Kode surat wajib diisi');
- const j=await call(id?{action:'edit',id,s}:{action:'add',s});try{localStorage.setItem('kode:'+ME.username,s.kode_surat)}catch(e){}await load();closeM();renderAll();toast(j.nomor?(id?'Tersimpan. Nomor: ':'Nomor surat: ')+j.nomor:'Tersimpan, tetapi backend masih versi lama. Tempel Code.gs terbaru lalu Deploy ulang (New version).','e')})}
+ const j=await call(id?{action:'edit',id,s}:{action:'add',s});try{localStorage.setItem('kode:'+ME.username,s.kode_surat)}catch(e){}await load();closeM();renderAll();toast(j.nomor?(id?'Surat berhasil diubah. Nomor: ':'Surat berhasil ditambahkan. Nomor: ')+j.nomor:'Surat berhasil disimpan. (Perbarui backend ke versi terbaru agar kode surat ikut berubah.)')})}
 function delSurat(id){ask('Hapus surat ini?').then(o=>o&&run(async()=>{await call({action:'del',id});await load();renderAll();toast('Surat dihapus')}))}
 
 function renderUsers(){$('#ub').innerHTML=D.users.map(u=>`<tr><td data-l="Username">${esc(u.username)}</td><td data-l="Nama">${esc(u.nama)}</td><td data-l="Bidang">${esc(u.bidang)}${u.role=='super'?' (super)':''}</td><td><button class="btn g s" onclick="openUser('${esc(u.username)}')">Ubah</button> ${u.role!='super'?`<button class="btn r s" onclick="delUser('${esc(u.username)}')">Hapus</button>`:''}</td></tr>`).join('')}
