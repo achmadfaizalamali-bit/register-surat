@@ -82,7 +82,9 @@ function handle(q) {
     if (String(q.key) !== key) { gd.fail(); throw Error('Kode setup salah'); }
     const name = String(q.name || '').trim().toLowerCase();
     if (!/^[a-z0-9._-]{3,30}$/.test(name) || !HEX.test(String(q.pass))) throw Error('Username 3-30 karakter (huruf kecil/angka) dan sandi wajib diisi');
-    put('Users', [{ username: name, nama: String(q.nama || 'Super Admin').slice(0, 60), role: 'super', bidang: 'Super Admin', kode_surat: '', pass: q.pass, pertanyaan: '', jawaban: '' }]);
+    const pt = String(q.pt || '').trim().slice(0, 200);
+    if (pt.length < 5 || !HEX.test(String(q.ja))) throw Error('Pertanyaan dan jawaban pemulihan wajib diisi');
+    put('Users', [{ username: name, nama: String(q.nama || 'Super Admin').slice(0, 60), role: 'super', bidang: 'Super Admin', kode_surat: '', pass: q.pass, pertanyaan: pt, jawaban: q.ja }]);
     gd.ok(); return { ok: 1 };
   }
 
