@@ -304,7 +304,7 @@ function handle(q) {
 }
 </script>
 <script>
-const API_DEFAULT='https://script.google.com/macros/s/AKfycbxscYI2AJQhbrBAo1XRAfrlY9GvPSDjkJk_cLsAF46PQFZFE2X_nbrbQQjrUUhz_b4/exec'; // URL deployment Google Apps Script (berakhiran /exec)
+const API_DEFAULT='https://script.google.com/macros/s/AKfycbz8TxNcTNry7AoZTd25KLE6NEAmZIq0O1kK3nDFDixUC1BL9GaceC7jesMvc5erAPJf/exec'; // URL deployment Google Apps Script (berakhiran /exec)
 let API=(()=>{try{return localStorage.getItem('api')}catch(e){return null}})()||API_DEFAULT;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
