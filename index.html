@@ -70,7 +70,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
 <section id="t-surat"><div class="stats" id="st"></div><div class="card"><div class="row"><div><label>Cari</label><input id="q" oninput="renderSurat()" placeholder="nomor / tujuan / perihal"></div>
 <div><label>Bidang</label><select id="fb" onchange="renderSurat()"></select></div><div><label>Tahun</label><select id="fy" onchange="renderSurat()"></select></div>
 <button class="btn" onclick="openSurat()">+ Surat Baru</button></div></div>
-<div class="card wrap"><table><thead><tr><th>Nomor Surat</th><th>Tanggal</th><th>Tujuan</th><th>Perihal</th><th>Bidang</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></section>
+<div class="card wrap"><table><thead><tr><th>Nomor Surat</th><th>Kode Surat</th><th>Tanggal</th><th>Tujuan</th><th>Perihal</th><th>Bidang</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></section>
 
 <section id="t-unduh" class="hide"><div class="card"><h1>Unduh Data</h1><div class="row">
 <div><label>Periode</label><select id="dj" onchange="perSwitch()"><option value="w">Mingguan</option><option value="m">Bulanan</option><option value="y">Tahunan</option></select></div>
@@ -222,8 +222,16 @@ function handle(q) {
     case 'edit': {
       const all = get('Surat'), x = all.find(r => r.id == q.id);
       if (!x || !(sup || x.pembuat == me.username)) throw Error('Tidak boleh mengubah data ini');
-      x.tgl = q.s.tgl || x.tgl; x.tujuan = q.s.tujuan; x.perihal = q.s.perihal;
-      put('Surat', all); return { ok: 1 };
+      const s = q.s, kode = String(s.kode_surat || x.kode_surat).trim();
+      if (!/^[A-Za-z0-9.\-]{1,30}$/.test(kode)) throw Error('Kode surat wajib diisi (huruf, angka, titik, atau tanda hubung)');
+      if (!String(s.tujuan || '').trim() || !String(s.perihal || '').trim()) throw Error('Data belum lengkap');
+      const tgl = /^\d{4}-\d{2}-\d{2}$/.test(s.tgl) ? s.tgl : x.tgl, yr = tgl.slice(0, 4);
+      const dinas = x.nomor.split('/').slice(2, -1).join('/') || cfg();
+      // ganti tahun => nomor urut dihitung ulang pada tahun baru; selain itu nomor urut tetap
+      const urut = yr == x.tahun ? x.urut : nextNo(all.filter(r => r.id != x.id && r.tahun == yr), tgl);
+      x.tgl = tgl; x.tahun = yr; x.kode_surat = kode; x.urut = urut; x.tujuan = s.tujuan; x.perihal = s.perihal;
+      x.nomor = [kode, urut, dinas, yr].join('/');
+      put('Surat', all); return { nomor: x.nomor };
     }
     case 'del': {
       const all = get('Surat'), x = all.find(r => r.id == q.id);
@@ -318,18 +326,27 @@ function renderAll(){const bs=[...new Set(D.surat.map(x=>x.bidang))],ys=[...new 
 const cmp=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);return(x[0]-y[0])||((x[1]||0)-(y[1]||0))};
 function renderSurat(){const q=$('#q').value.toLowerCase(),fb=$('#fb').value,fy=$('#fy').value;
  const L=D.surat.filter(x=>(!fb||x.bidang==fb)&&(!fy||x.tahun==fy)&&(x.nomor+x.tujuan+x.perihal).toLowerCase().includes(q)).sort((a,b)=>b.tgl.localeCompare(a.tgl)||cmp(b.urut,a.urut));
- $('#tb').innerHTML=L.map(x=>{const can=ME.role=='super'||x.pembuat==ME.username;return`<tr><td data-l="Nomor"><span class="nomor">${esc(x.nomor)}</span></td><td data-l="Tanggal">${fd(x.tgl)}</td><td data-l="Tujuan">${esc(x.tujuan)}</td><td data-l="Perihal">${esc(x.perihal)}</td><td data-l="Bidang"><span class="pill">${esc(x.bidang)}</span></td><td>${can?`<button class="btn g s" onclick="openSurat('${x.id}')">Ubah</button> <button class="btn r s" onclick="delSurat('${x.id}')">Hapus</button>`:''}</td></tr>`}).join('')||'<tr><td class="empty">📭 Belum ada surat</td></tr>'}
+ $('#tb').innerHTML=L.map(x=>{const can=ME.role=='super'||x.pembuat==ME.username;return`<tr><td data-l="Nomor"><span class="nomor">${esc(x.nomor)}</span></td><td data-l="Kode">${esc(x.kode_surat)}</td><td data-l="Tanggal">${fd(x.tgl)}</td><td data-l="Tujuan">${esc(x.tujuan)}</td><td data-l="Perihal">${esc(x.perihal)}</td><td data-l="Bidang"><span class="pill">${esc(x.bidang)}</span></td><td>${can?`<button class="btn g s" onclick="openSurat('${x.id}')">Ubah</button> <button class="btn r s" onclick="delSurat('${x.id}')">Hapus</button>`:''}</td></tr>`}).join('')||'<tr><td class="empty">📭 Belum ada surat</td></tr>'}
 
 const lastKode=()=>{try{return localStorage.getItem('kode:'+ME.username)||''}catch(e){return ''}};
-function openSurat(id){const x=D.surat.find(r=>r.id==id)||{tgl:today(),tujuan:'',perihal:''};
- modal(`<h1>${id?'Ubah':'Tambah'} Surat</h1><label>Tanggal surat</label><input id="s1" type="date" value="${x.tgl}">
- ${!id?'<label>Kode surat</label><input id="s0" value="'+esc(lastKode())+'" placeholder="mis. 800.1.11" autocomplete="off">':''}
+let EDITID='';
+function openSurat(id){EDITID=id||'';const x=D.surat.find(r=>r.id==id)||{tgl:today(),tujuan:'',perihal:''};
+ modal(`<h1>${id?'Ubah':'Tambah'} Surat</h1><label>Tanggal surat</label><input id="s1" type="date" value="${x.tgl}" oninput="pv()" onchange="pv()">
+ <label>Kode surat</label><input id="s0" value="${esc(id?x.kode_surat:lastKode())}" placeholder="mis. 800.1.11" autocomplete="off" oninput="pv()">
+ <label>Pratinjau nomor surat</label><div id="pv" class="nomor" style="font-size:16px;padding:4px 0;white-space:normal;word-break:break-all"></div>
  <label>Tujuan</label><input id="s2" value="${esc(x.tujuan)}"><label>Perihal</label><input id="s3" value="${esc(x.perihal)}">
- <p class="m">${id?'Nomor surat tetap tidak berubah.':'Nomor dibuat otomatis. Jika tanggal sudah terlewat, nomor menjadi sisipan (mis. 5.1).'}</p>
- <p class="row"><button class="btn g" onclick="closeM()">Batal</button><button class="btn" onclick="saveSurat('${id||''}')">Simpan</button></p>`)}
+ <p class="m">${id?'Mengubah kode surat atau tahun tanggal akan memperbarui nomor surat.':'Nomor dibuat otomatis. Jika tanggal sudah terlewat, nomor menjadi sisipan (mis. 005.1).'}</p>
+ <p class="row"><button class="btn g" onclick="closeM()">Batal</button><button class="btn" onclick="saveSurat('${id||''}')">Simpan</button></p>`);pv()}
+function nextNoC(list,tgl){const p=n=>('00'+n).slice(-3),mains=list.filter(x=>x.urut.indexOf('.')<0),mx=mains.reduce((m,x)=>Math.max(m,parseInt(x.urut,10)),0),last=mains.reduce((m,x)=>x.tgl>m?x.tgl:m,'');
+ if(!mains.length||tgl>=last)return p(mx+1);const base=mains.filter(x=>x.tgl<=tgl).reduce((m,x)=>Math.max(m,parseInt(x.urut,10)),0);
+ const ms=list.filter(x=>x.urut.indexOf('.')>0&&parseInt(x.urut,10)==base).reduce((m,x)=>Math.max(m,parseInt(x.urut.split('.')[1],10)),0);return p(base)+'.'+(ms+1)}
+function pv(){const el=$('#pv');if(!el)return;const k=($('#s0').value||'').trim()||'[kode]',t=$('#s1').value;if(!t){el.textContent='—';return}
+ const yr=t.slice(0,4),x=D.surat.find(r=>r.id==EDITID);let u,dn=D.kode_dinas;
+ if(x){dn=x.nomor.split('/').slice(2,-1).join('/')||dn;u=yr==x.tahun?x.urut:nextNoC(D.surat.filter(r=>r.id!=x.id&&r.tahun==yr),t)}else u=nextNoC(D.surat.filter(r=>r.tahun==yr),t);
+ el.textContent=[k,u,dn,yr].join('/')}
 function saveSurat(id){run(async()=>{const s={tgl:$('#s1').value,tujuan:$('#s2').value.trim(),perihal:$('#s3').value.trim(),kode_surat:($('#s0')?.value||'').trim()};
- if(!id&&!s.kode_surat)throw Error('Kode surat wajib diisi');
- const j=await call(id?{action:'edit',id,s}:{action:'add',s});if(!id)try{localStorage.setItem('kode:'+ME.username,s.kode_surat)}catch(e){}await load();closeM();renderAll();toast(id?'Tersimpan':'Nomor surat: '+j.nomor)})}
+ if(!s.kode_surat)throw Error('Kode surat wajib diisi');
+ const j=await call(id?{action:'edit',id,s}:{action:'add',s});try{localStorage.setItem('kode:'+ME.username,s.kode_surat)}catch(e){}await load();closeM();renderAll();toast(id?'Tersimpan. Nomor: '+j.nomor:'Nomor surat: '+j.nomor)})}
 function delSurat(id){ask('Hapus surat ini?').then(o=>o&&run(async()=>{await call({action:'del',id});await load();renderAll();toast('Surat dihapus')}))}
 
 function renderUsers(){$('#ub').innerHTML=D.users.map(u=>`<tr><td data-l="Username">${esc(u.username)}</td><td data-l="Nama">${esc(u.nama)}</td><td data-l="Bidang">${esc(u.bidang)}${u.role=='super'?' (super)':''}</td><td><button class="btn g s" onclick="openUser('${esc(u.username)}')">Ubah</button> ${u.role!='super'?`<button class="btn r s" onclick="delUser('${esc(u.username)}')">Hapus</button>`:''}</td></tr>`).join('')}
