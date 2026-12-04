@@ -113,8 +113,8 @@ function handle(q) {
     case 'add': {
       const s = q.s, all = get('Surat');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(s.tgl) || !s.perihal || !s.tujuan) throw Error('Data belum lengkap');
-      const yr = s.tgl.slice(0, 4), kode = sup ? String(s.kode_surat || '').trim() : me.kode_surat;
-      if (!kode) throw Error('Kode surat belum diisi');
+      const yr = s.tgl.slice(0, 4), kode = String(s.kode_surat || '').trim();
+      if (!/^[A-Za-z0-9.\-]{1,30}$/.test(kode)) throw Error('Kode surat wajib diisi (huruf, angka, titik, atau tanda hubung)');
       const urut = nextNo(all.filter(x => x.tahun == yr), s.tgl);
       const nomor = [kode, urut, cfg(), yr].join('/');
       all.push({ id: Utilities.getUuid().slice(0, 8), tgl: s.tgl, kode_surat: kode, urut, tahun: yr, nomor, tujuan: s.tujuan, perihal: s.perihal, bidang: me.bidang, pembuat: me.username, dibuat: new Date().toISOString() });
@@ -139,10 +139,10 @@ function handle(q) {
     case 'saveuser': {
       need();
       const u = q.u2, name = String(u.username || '').trim().toLowerCase();
-      if (!name || !u.bidang || !u.kode_surat) throw Error('Username, bidang, dan kode surat wajib diisi');
+      if (!name || !u.bidang) throw Error('Username dan bidang wajib diisi');
       const ex = users.find(x => x.username == name);
-      if (ex) { ex.nama = u.nama; ex.bidang = u.bidang; ex.kode_surat = u.kode_surat; if (u.pass) ex.pass = u.pass; }
-      else { if (!u.pass) throw Error('Sandi wajib untuk akun baru'); users.push({ username: name, nama: u.nama, role: 'bidang', bidang: u.bidang, kode_surat: u.kode_surat, pass: u.pass, pertanyaan: '', jawaban: '' }); }
+      if (ex) { ex.nama = u.nama; ex.bidang = u.bidang; if (u.pass) ex.pass = u.pass; }
+      else { if (!u.pass) throw Error('Sandi wajib untuk akun baru'); users.push({ username: name, nama: u.nama, role: 'bidang', bidang: u.bidang, kode_surat: '', pass: u.pass, pertanyaan: '', jawaban: '' }); }
       put('Users', users); return { ok: 1 };
     }
     case 'deluser': {
