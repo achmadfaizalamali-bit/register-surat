@@ -79,7 +79,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
 <div class="m">Ukuran kertas A4 (landscape).</div></div></section>
 
 <section id="t-akun" class="hide"><div class="card"><div class="row"><h1 style="flex:1">Akun Bidang</h1><button class="btn" onclick="openUser()">+ Akun Bidang</button></div></div>
-<div class="card wrap"><table><thead><tr><th>Username</th><th>Nama</th><th>Bidang</th><th>Kode Surat</th><th></th></tr></thead><tbody id="ub"></tbody></table></div></section>
+<div class="card wrap"><table><thead><tr><th>Username</th><th>Nama</th><th>Bidang</th><th></th></tr></thead><tbody id="ub"></tbody></table></div></section>
 
 <section id="t-fb" class="hide"><div class="card"><h1>Masukan &amp; Saran</h1><p class="m">Sampaikan kendala, saran, atau ide perbaikan aplikasi.</p>
 <label>Jenis</label><select id="fj"><option>Saran</option><option>Kendala</option><option>Lainnya</option></select>
@@ -212,8 +212,8 @@ function handle(q) {
     case 'add': {
       const s = q.s, all = get('Surat');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(s.tgl) || !s.perihal || !s.tujuan) throw Error('Data belum lengkap');
-      const yr = s.tgl.slice(0, 4), kode = sup ? String(s.kode_surat || '').trim() : me.kode_surat;
-      if (!kode) throw Error('Kode surat belum diisi');
+      const yr = s.tgl.slice(0, 4), kode = String(s.kode_surat || '').trim();
+      if (!/^[A-Za-z0-9.\-]{1,30}$/.test(kode)) throw Error('Kode surat wajib diisi (huruf, angka, titik, atau tanda hubung)');
       const urut = nextNo(all.filter(x => x.tahun == yr), s.tgl);
       const nomor = [kode, urut, cfg(), yr].join('/');
       all.push({ id: Utilities.getUuid().slice(0, 8), tgl: s.tgl, kode_surat: kode, urut, tahun: yr, nomor, tujuan: s.tujuan, perihal: s.perihal, bidang: me.bidang, pembuat: me.username, dibuat: new Date().toISOString() });
@@ -238,10 +238,10 @@ function handle(q) {
     case 'saveuser': {
       need();
       const u = q.u2, name = String(u.username || '').trim().toLowerCase();
-      if (!name || !u.bidang || !u.kode_surat) throw Error('Username, bidang, dan kode surat wajib diisi');
+      if (!name || !u.bidang) throw Error('Username dan bidang wajib diisi');
       const ex = users.find(x => x.username == name);
-      if (ex) { ex.nama = u.nama; ex.bidang = u.bidang; ex.kode_surat = u.kode_surat; if (u.pass) ex.pass = u.pass; }
-      else { if (!u.pass) throw Error('Sandi wajib untuk akun baru'); users.push({ username: name, nama: u.nama, role: 'bidang', bidang: u.bidang, kode_surat: u.kode_surat, pass: u.pass, pertanyaan: '', jawaban: '' }); }
+      if (ex) { ex.nama = u.nama; ex.bidang = u.bidang; if (u.pass) ex.pass = u.pass; }
+      else { if (!u.pass) throw Error('Sandi wajib untuk akun baru'); users.push({ username: name, nama: u.nama, role: 'bidang', bidang: u.bidang, kode_surat: '', pass: u.pass, pertanyaan: '', jawaban: '' }); }
       put('Users', users); return { ok: 1 };
     }
     case 'deluser': {
@@ -320,23 +320,25 @@ function renderSurat(){const q=$('#q').value.toLowerCase(),fb=$('#fb').value,fy=
  const L=D.surat.filter(x=>(!fb||x.bidang==fb)&&(!fy||x.tahun==fy)&&(x.nomor+x.tujuan+x.perihal).toLowerCase().includes(q)).sort((a,b)=>b.tgl.localeCompare(a.tgl)||cmp(b.urut,a.urut));
  $('#tb').innerHTML=L.map(x=>{const can=ME.role=='super'||x.pembuat==ME.username;return`<tr><td data-l="Nomor"><span class="nomor">${esc(x.nomor)}</span></td><td data-l="Tanggal">${fd(x.tgl)}</td><td data-l="Tujuan">${esc(x.tujuan)}</td><td data-l="Perihal">${esc(x.perihal)}</td><td data-l="Bidang"><span class="pill">${esc(x.bidang)}</span></td><td>${can?`<button class="btn g s" onclick="openSurat('${x.id}')">Ubah</button> <button class="btn r s" onclick="delSurat('${x.id}')">Hapus</button>`:''}</td></tr>`}).join('')||'<tr><td class="empty">📭 Belum ada surat</td></tr>'}
 
+const lastKode=()=>{try{return localStorage.getItem('kode:'+ME.username)||''}catch(e){return ''}};
 function openSurat(id){const x=D.surat.find(r=>r.id==id)||{tgl:today(),tujuan:'',perihal:''};
  modal(`<h1>${id?'Ubah':'Tambah'} Surat</h1><label>Tanggal surat</label><input id="s1" type="date" value="${x.tgl}">
- ${!id&&ME.role=='super'?'<label>Kode surat</label><input id="s0" placeholder="mis. 800">':''}
+ ${!id?'<label>Kode surat</label><input id="s0" value="'+esc(lastKode())+'" placeholder="mis. 800.1.11" autocomplete="off">':''}
  <label>Tujuan</label><input id="s2" value="${esc(x.tujuan)}"><label>Perihal</label><input id="s3" value="${esc(x.perihal)}">
  <p class="m">${id?'Nomor surat tetap tidak berubah.':'Nomor dibuat otomatis. Jika tanggal sudah terlewat, nomor menjadi sisipan (mis. 5.1).'}</p>
  <p class="row"><button class="btn g" onclick="closeM()">Batal</button><button class="btn" onclick="saveSurat('${id||''}')">Simpan</button></p>`)}
-function saveSurat(id){run(async()=>{const s={tgl:$('#s1').value,tujuan:$('#s2').value.trim(),perihal:$('#s3').value.trim(),kode_surat:$('#s0')?.value};
- const j=await call(id?{action:'edit',id,s}:{action:'add',s});await load();closeM();renderAll();toast(id?'Tersimpan':'Nomor surat: '+j.nomor)})}
+function saveSurat(id){run(async()=>{const s={tgl:$('#s1').value,tujuan:$('#s2').value.trim(),perihal:$('#s3').value.trim(),kode_surat:($('#s0')?.value||'').trim()};
+ if(!id&&!s.kode_surat)throw Error('Kode surat wajib diisi');
+ const j=await call(id?{action:'edit',id,s}:{action:'add',s});if(!id)try{localStorage.setItem('kode:'+ME.username,s.kode_surat)}catch(e){}await load();closeM();renderAll();toast(id?'Tersimpan':'Nomor surat: '+j.nomor)})}
 function delSurat(id){ask('Hapus surat ini?').then(o=>o&&run(async()=>{await call({action:'del',id});await load();renderAll();toast('Surat dihapus')}))}
 
-function renderUsers(){$('#ub').innerHTML=D.users.map(u=>`<tr><td data-l="Username">${esc(u.username)}</td><td data-l="Nama">${esc(u.nama)}</td><td data-l="Bidang">${esc(u.bidang)}${u.role=='super'?' (super)':''}</td><td data-l="Kode">${esc(u.kode_surat)}</td><td><button class="btn g s" onclick="openUser('${esc(u.username)}')">Ubah</button> ${u.role!='super'?`<button class="btn r s" onclick="delUser('${esc(u.username)}')">Hapus</button>`:''}</td></tr>`).join('')}
+function renderUsers(){$('#ub').innerHTML=D.users.map(u=>`<tr><td data-l="Username">${esc(u.username)}</td><td data-l="Nama">${esc(u.nama)}</td><td data-l="Bidang">${esc(u.bidang)}${u.role=='super'?' (super)':''}</td><td><button class="btn g s" onclick="openUser('${esc(u.username)}')">Ubah</button> ${u.role!='super'?`<button class="btn r s" onclick="delUser('${esc(u.username)}')">Hapus</button>`:''}</td></tr>`).join('')}
 function openUser(n){const u=D.users.find(x=>x.username==n)||{username:'',nama:'',bidang:'',kode_surat:''};
  modal(`<h1>${n?'Ubah':'Tambah'} Akun Bidang</h1><label>Username</label><input id="u1" value="${esc(u.username)}" ${n?'disabled':''}><label>Nama</label><input id="u2" value="${esc(u.nama)}">
- <label>Nama bidang</label><input id="u3" value="${esc(u.bidang)}"><label>Kode surat bidang</label><input id="u4" value="${esc(u.kode_surat)}"><label>Sandi ${n?'(kosongkan jika tidak diganti)':''}</label><input id="u5" type="text">
+ <label>Nama bidang</label><input id="u3" value="${esc(u.bidang)}"><label>Sandi ${n?'(kosongkan jika tidak diganti)':''}</label><input id="u5" type="text">
  <p class="row"><button class="btn g" onclick="closeM()">Batal</button><button class="btn" onclick="saveUser()">Simpan</button></p>`)}
 function saveUser(){run(async()=>{const un=$('#u1').value.trim().toLowerCase(),pw=$('#u5').value;
- await call({action:'saveuser',u2:{username:un,nama:$('#u2').value.trim(),bidang:$('#u3').value.trim(),kode_surat:$('#u4').value.trim(),pass:pw?await hp(un,pw):''}});await load();closeM();renderAll()})}
+ await call({action:'saveuser',u2:{username:un,nama:$('#u2').value.trim(),bidang:$('#u3').value.trim(),pass:pw?await hp(un,pw):''}});await load();closeM();renderAll()})}
 function delUser(n){ask('Hapus akun '+n+'? Data suratnya tetap ada.').then(o=>o&&run(async()=>{await call({action:'deluser',name:n});await load();renderAll();toast('Akun dihapus')}))}
 function saveKd(){run(async()=>{await call({action:'setcfg',v:$('#kd').value});await load();toast('Kode dinas disimpan')})}
 
